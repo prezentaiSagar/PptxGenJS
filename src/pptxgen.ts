@@ -78,7 +78,9 @@ import {
 	WRITE_OUTPUT_TYPE,
 } from './core-enums'
 import {
+	AddFontProps,
 	AddSlideProps,
+	IEmbeddedFont,
 	IPresentationProps,
 	PresLayout,
 	PresSlide,
@@ -92,6 +94,7 @@ import {
 	WriteFileProps,
 	WriteProps,
 } from './core-interfaces'
+import { processFont } from './gen-fonts'
 import * as genCharts from './gen-charts'
 import * as genObj from './gen-objects'
 import * as genMedia from './gen-media'
@@ -243,6 +246,12 @@ export default class PptxGenJS implements IPresentationProps {
 		return this._sections
 	}
 
+	/** this Presentation's embedded fonts */
+	private readonly _embeddedFonts: IEmbeddedFont[]
+	public get embeddedFonts(): IEmbeddedFont[] {
+		return this._embeddedFonts
+	}
+
 	/** slide layout definition objects, used for generating slide layout files */
 	private readonly _slideLayouts: SlideLayout[]
 	public get slideLayouts(): SlideLayout[] {
@@ -356,6 +365,7 @@ export default class PptxGenJS implements IPresentationProps {
 		]
 		this._slides = []
 		this._sections = []
+		this._embeddedFonts = []
 		this._masterSlide = {
 			addChart: null,
 			addImage: null,
@@ -510,11 +520,20 @@ export default class PptxGenJS implements IPresentationProps {
 			zip.folder('ppt/theme')
 			zip.folder('ppt/notesMasters').folder('_rels')
 			zip.folder('ppt/notesSlides').folder('_rels')
-			zip.file('[Content_Types].xml', genXml.makeXmlContTypes(this.slides, this.slideLayouts, this.masterSlide)) // TODO: pass only `this` like below! 20200206
+
+			// Add fonts folder and font files if embedded fonts exist
+			if (this._embeddedFonts.length > 0) {
+				zip.folder('ppt/fonts')
+				this._embeddedFonts.forEach(font => {
+					zip.file(`ppt/fonts/${font.fileName}`, font.data)
+				})
+			}
+
+			zip.file('[Content_Types].xml', genXml.makeXmlContTypes(this))
 			zip.file('_rels/.rels', genXml.makeXmlRootRels())
 			zip.file('docProps/app.xml', genXml.makeXmlApp(this.slides, this.company)) // TODO: pass only `this` like below! 20200206
 			zip.file('docProps/core.xml', genXml.makeXmlCore(this.title, this.subject, this.author, this.revision)) // TODO: pass only `this` like below! 20200206
-			zip.file('ppt/_rels/presentation.xml.rels', genXml.makeXmlPresentationRels(this.slides))
+			zip.file('ppt/_rels/presentation.xml.rels', genXml.makeXmlPresentationRels(this))
 			zip.file('ppt/theme/theme1.xml', genXml.makeXmlTheme(this))
 			zip.file('ppt/presentation.xml', genXml.makeXmlPresentation(this))
 			zip.file('ppt/presProps.xml', genXml.makeXmlPresProps())
@@ -710,6 +729,61 @@ export default class PptxGenJS implements IPresentationProps {
 		}
 
 		return newSlide
+	}
+
+	/**
+	 * Add a font for embedding in the presentation
+	 * Embedded fonts ensure the presentation displays correctly even when the font is not installed
+	 * @param {AddFontProps} props - font properties (fontFace, data, style, format)
+	 * @example
+	 * // Embed a TTF font
+	 * const fontData = await fetch('MyFont.ttf').then(r => r.arrayBuffer());
+	 * pptx.addFont({ fontFace: 'MyFont', data: fontData, style: 'regular' });
+	 */
+	addFont(props: AddFontProps): void {
+		// Validate required properties
+		if (!props.fontFace) throw new Error('addFont: `fontFace` is required')
+		if (!props.data) throw new Error('addFont: `data` is required')
+
+		// Default style to 'regular'
+		const style = props.style || 'regular'
+
+		// Check if this font/style combination already exists
+		const existingFont = this._embeddedFonts.find(
+			f => f.fontFace === props.fontFace && f.style === style
+		)
+		if (existingFont) {
+			console.warn(`addFont: Font "${props.fontFace}" with style "${style}" already exists. Skipping.`)
+			return
+		}
+
+		// Process the font (detect format, convert, obfuscate)
+		const { data, guid, detectedName } = processFont(props.data, props.format)
+
+		// Log detected font name if different from provided
+		if (detectedName !== 'Unknown' && detectedName !== props.fontFace) {
+			console.info(`addFont: Detected font name "${detectedName}" differs from provided fontFace "${props.fontFace}"`)
+		}
+
+		// Generate filename and relationship ID
+		const fontIndex = this._embeddedFonts.length + 1
+		const fileName = `font${fontIndex}.odttf`
+
+		// Calculate rId - fonts come after slides, notes master, etc.
+		// Base rId starts after: slides (n) + notes master (1) + theme (1)
+		const baseRId = this.slides.length + 3 + this._embeddedFonts.length
+
+		// Create embedded font entry
+		const embeddedFont: IEmbeddedFont = {
+			fontFace: props.fontFace,
+			style,
+			data,
+			guid,
+			rId: `rId${baseRId}`,
+			fileName
+		}
+
+		this._embeddedFonts.push(embeddedFont)
 	}
 
 	/**

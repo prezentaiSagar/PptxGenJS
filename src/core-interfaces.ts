@@ -653,6 +653,59 @@ export interface ThemeProps {
 	colors?: ThemeColorScheme
 }
 
+// font embedding ==================================================================================
+/**
+ * Font style variants
+ */
+export type FontStyle = 'regular' | 'bold' | 'italic' | 'boldItalic'
+
+/**
+ * Supported font file formats
+ */
+export type FontFormat = 'ttf' | 'otf' | 'woff' | 'eot'
+
+/**
+ * Properties for adding an embedded font
+ */
+export interface AddFontProps {
+	/**
+	 * Font family name (must match fontFace used in text options)
+	 * @example 'CustomFont'
+	 */
+	fontFace: string
+	/**
+	 * Font file data as ArrayBuffer or base64-encoded string
+	 */
+	data: ArrayBuffer | string
+	/**
+	 * Font style variant
+	 * @default 'regular'
+	 */
+	style?: FontStyle
+	/**
+	 * Font file format (auto-detected if not provided)
+	 */
+	format?: FontFormat
+}
+
+/**
+ * Internal storage for embedded font data
+ */
+export interface IEmbeddedFont {
+	/** Font family name */
+	fontFace: string
+	/** Font style variant */
+	style: FontStyle
+	/** Obfuscated font data (ODTTF format) */
+	data: ArrayBuffer
+	/** GUID used for ODTTF obfuscation */
+	guid: string
+	/** Relationship ID for presentation.xml.rels */
+	rId: string
+	/** Output filename (e.g., 'font1.odttf') */
+	fileName: string
+}
+
 // image / media ==================================================================================
 export type MediaType = 'audio' | 'online' | 'video'
 
@@ -2055,4 +2108,5 @@ export interface IPresentationProps extends PresentationProps {
 	sections: SectionProps[]
 	slideLayouts: SlideLayout[]
 	slides: PresSlide[]
+	embeddedFonts: IEmbeddedFont[]
 }

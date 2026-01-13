@@ -1383,7 +1383,8 @@ export function genXmlPlaceholder (placeholderObj: ISlideObject): string {
  * @param {PresSlide} masterSlide - master slide
  * @returns XML
  */
-export function makeXmlContTypes (slides: PresSlide[], slideLayouts: SlideLayout[], masterSlide?: PresSlide): string {
+export function makeXmlContTypes (pres: IPresentationProps): string {
+	const { slides, slideLayouts, masterSlide, embeddedFonts } = pres
 	let strXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + CRLF
 	strXml += '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
 	strXml += '<Default Extension="xml" ContentType="application/xml"/>'
@@ -1397,6 +1398,12 @@ export function makeXmlContTypes (slides: PresSlide[], slideLayouts: SlideLayout
 	strXml += '<Default Extension="gif" ContentType="image/gif"/>'
 	strXml += '<Default Extension="m4v" ContentType="video/mp4"/>' // NOTE: Hard-Code this extension as it wont be created in loop below (as extn !== type)
 	strXml += '<Default Extension="mp4" ContentType="video/mp4"/>' // NOTE: Hard-Code this extension as it wont be created in loop below (as extn !== type)
+
+	// Add embedded font content type if fonts are present
+	if (embeddedFonts && embeddedFonts.length > 0) {
+		strXml += '<Default Extension="odttf" ContentType="application/vnd.openxmlformats-officedocument.obfuscatedFont"/>'
+	}
+
 	slides.forEach(slide => {
 		(slide._relsMedia || []).forEach(rel => {
 			if (rel.type !== 'image' && rel.type !== 'online' && rel.type !== 'chart' && rel.extn !== 'm4v' && !strXml.includes(rel.type)) {
@@ -1536,7 +1543,8 @@ export function makeXmlCore (title: string, subject: string, author: string, rev
  * @param {PresSlide[]} slides - Presenation Slides
  * @returns XML
  */
-export function makeXmlPresentationRels (slides: PresSlide[]): string {
+export function makeXmlPresentationRels (pres: IPresentationProps): string {
+	const { slides, embeddedFonts } = pres
 	let intRelNum = 1
 	let strXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' + CRLF
 	strXml += '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
@@ -1550,8 +1558,16 @@ export function makeXmlPresentationRels (slides: PresSlide[]): string {
 		`<Relationship Id="rId${intRelNum + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/presProps" Target="presProps.xml"/>` +
 		`<Relationship Id="rId${intRelNum + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/viewProps" Target="viewProps.xml"/>` +
 		`<Relationship Id="rId${intRelNum + 3}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/>` +
-		`<Relationship Id="rId${intRelNum + 4}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/tableStyles" Target="tableStyles.xml"/>` +
-		'</Relationships>'
+		`<Relationship Id="rId${intRelNum + 4}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/tableStyles" Target="tableStyles.xml"/>`
+
+	// Add embedded font relationships
+	if (embeddedFonts && embeddedFonts.length > 0) {
+		embeddedFonts.forEach(font => {
+			strXml += `<Relationship Id="${font.rId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/font" Target="fonts/${font.fileName}"/>`
+		})
+	}
+
+	strXml += '</Relationships>'
 
 	return strXml
 }
@@ -1913,6 +1929,36 @@ export function makeXmlPresentation (pres: IPresentationProps): string {
 
 	// STEP 1: Add slide master (SPEC: tag 1 under <presentation>)
 	strXml += '<p:sldMasterIdLst><p:sldMasterId id="2147483648" r:id="rId1"/></p:sldMasterIdLst>'
+
+	// STEP 1.5: Add embedded fonts list (if any)
+	if (pres.embeddedFonts && pres.embeddedFonts.length > 0) {
+		strXml += '<p:embeddedFontLst>'
+
+		// Group fonts by fontFace to combine styles
+		const fontGroups = new Map<string, typeof pres.embeddedFonts>()
+		pres.embeddedFonts.forEach(font => {
+			if (!fontGroups.has(font.fontFace)) {
+				fontGroups.set(font.fontFace, [])
+			}
+			fontGroups.get(font.fontFace)?.push(font)
+		})
+
+		// Generate XML for each font family
+		fontGroups.forEach((fonts, fontFace) => {
+			strXml += '<p:embeddedFont>'
+			strXml += `<p:font typeface="${encodeXmlEntities(fontFace)}" pitchFamily="34" charset="0"/>`
+
+			// Add each style variant
+			fonts.forEach(font => {
+				const styleTag = font.style === 'boldItalic' ? 'boldItalic' : font.style
+				strXml += `<p:${styleTag} r:id="${font.rId}"/>`
+			})
+
+			strXml += '</p:embeddedFont>'
+		})
+
+		strXml += '</p:embeddedFontLst>'
+	}
 
 	// STEP 2: Add all Slides (SPEC: tag 3 under <presentation>)
 	strXml += '<p:sldIdLst>'

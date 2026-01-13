@@ -17,13 +17,14 @@ import { genSlides_Shape } from "./demo_shape.mjs";
 import { genSlides_Table } from "./demo_table.mjs";
 import { genSlides_Text } from "./demo_text.mjs";
 import { genSlides_Theme, setupCustomTheme } from "./demo_theme.mjs";
+import { genSlides_Fonts } from "./demo_fonts.mjs";
 
 const DEPRECATED_TEST_MODE = false;
 
 // ==================================================================================================================
 
 export function runEveryTest(pptxgen) {
-	return execGenSlidesFuncs(["Theme", "Master", "Chart", "Image", "Media", "Shape", "Text", "Table"], pptxgen);
+	return execGenSlidesFuncs(["Theme", "Fonts", "Master", "Chart", "Image", "Media", "Shape", "Text", "Table"], pptxgen);
 
 	// NOTE: Html2Pptx needs table to be visible (otherwise col widths are even and look horrible)
 	// ....: Therefore, run it manually. // if ( typeof table2slides1 !== 'undefined' ) table2slides1();
@@ -58,6 +59,7 @@ export function execGenSlidesFuncs(type, pptxgen) {
 	arrTypes.forEach((testType) => {
 		//if (console.time) console.time(testType);
 		if (testType === "Theme") genSlides_Theme(pptx);
+		else if (testType === "Fonts") genSlides_Fonts(pptx);
 		else if (testType === "Master") {
 			genSlides_Master(pptx);
 			if (DEPRECATED_TEST_MODE) testSlideBackgrounds(pptx);

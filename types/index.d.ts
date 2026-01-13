@@ -125,6 +125,16 @@ declare class PptxGenJS {
 	 */
 	addSlide(masterName?: string): PptxGenJS.Slide
 	/**
+	 * Add a font for embedding in the presentation
+	 * Embedded fonts ensure the presentation displays correctly even when the font is not installed
+	 * @param {AddFontProps} props - font properties (fontFace, data, style, format)
+	 * @example
+	 * // Embed a TTF font
+	 * const fontData = await fetch('MyFont.ttf').then(r => r.arrayBuffer());
+	 * pptx.addFont({ fontFace: 'MyFont', data: fontData, style: 'regular' });
+	 */
+	addFont(props: PptxGenJS.AddFontProps): void
+	/**
 	 * Create a custom Slide Layout in any size
 	 * @param {PresLayout} layout an object with user-defined w/h
 	 * @example pptx.defineLayout({ name:'A3', width:16.5, height:11.7 });
@@ -1481,6 +1491,41 @@ declare namespace PptxGenJS {
 		 * @example { accent1: '0F4C75', accent2: '3282B8', dark1: '1A1A2E' }
 		 */
 		colors?: ThemeColorScheme
+	}
+
+	// font embedding ==================================================================================
+	/**
+	 * Font style variants for embedded fonts
+	 */
+	export type FontStyle = 'regular' | 'bold' | 'italic' | 'boldItalic'
+
+	/**
+	 * Supported font file formats for embedding
+	 */
+	export type FontFormat = 'ttf' | 'otf' | 'woff' | 'eot'
+
+	/**
+	 * Properties for adding an embedded font to the presentation
+	 */
+	export interface AddFontProps {
+		/**
+		 * Font family name (must match fontFace used in text options)
+		 * @example 'CustomFont'
+		 */
+		fontFace: string
+		/**
+		 * Font file data as ArrayBuffer or base64-encoded string
+		 */
+		data: ArrayBuffer | string
+		/**
+		 * Font style variant
+		 * @default 'regular'
+		 */
+		style?: FontStyle
+		/**
+		 * Font file format (auto-detected if not provided)
+		 */
+		format?: FontFormat
 	}
 
 	// image / media ==================================================================================
